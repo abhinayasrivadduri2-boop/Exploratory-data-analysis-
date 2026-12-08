@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Color Detection Project</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
+  body{background:#121212;color:#fff;text-align:center;padding:20px}
+  h1{margin-bottom:10px}
+  p{color:#ccc;margin-bottom:20px}
+  .btn{background:#fff;color:#000;padding:12px 25px;border-radius:30px;font-weight:bold;cursor:pointer;display:inline-block}
+  input[type=file]{display:none}
+  .container{display:flex;flex-wrap:wrap;gap:20px;justify-content:center;margin-top:25px}
+  canvas{max-width:100%;max-height:500px;border-radius:15px;border:2px solid #333;cursor:crosshair}
+  .result{background:#1e1e1e;padding:20px;border-radius:15px;width:300px;text-align:left}
+  .color-box{width:100%;height:100px;border-radius:10px;background:#fff;margin-bottom:15px;border:2px solid #444}
+  .result h3{text-align:center;margin-bottom:15px}
+  .result div{margin:10px 0}
+  .result span{color:#aaa}
+  .result b{float:right}
+  label{display:block;margin-top:15px;font-size:14px;color:#ccc}
+  input[type=range]{width:100%}
+</style>
+</head>
+<body>
+
+<h1>Color Detection Project</h1>
+<p>Upload an image and click on any pixel to detect its color</p>
+
+<label class="btn" for="imageInput">Upload Image</label>
+<input type="file" id="imageInput" accept="image/*">
+
+<div class="container">
+  <canvas id="canvas" width="600" height="400"></canvas>
+
+  <div class="result">
+    <div class="color-box" id="colorBox"></div>
+    <h3 id="colorName">White</h3>
+    <div><span>HEX</span> <b id="hex">#FFFFFF</b></div>
+    <div><span>RGB</span> <b id="rgb">255, 255, 255</b></div>
+    <div><span>HSV</span> <b id="hsv">0°, 0%, 100%</b></div>
+
+    <label>Red: <span id="rVal">255</span></label>
+    <input type="range" id="rSlider" min="0" max="255" value="255">
+
+    <label>Green: <span id="gVal">255</span></label>
+    <input type="range" id="gSlider" min="0" max="255" value="255">
+
+    <label>Blue: <span id="bVal">255</span></label>
+    <input type="range" id="bSlider" min="0" max="255" value="255">
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const imageInput = document.getElementById('imageInput');
+
+// Default image
+const grad = ctx.createLinearGradient(0,0,600,400);
+grad.addColorStop(0,'red'); grad.addColorStop(0.2,'orange');
+grad.addColorStop(0.4,'yellow'); grad.addColorStop(0.6,'green');
+grad.addColorStop(0.8,'blue'); grad.addColorStop(1,'purple');
+ctx.fillStyle = grad;
+ctx.fillRect(0,0,600,400);
+ctx.fillStyle='white'; ctx.font='bold 24px Arial';
+ctx.fillText('Click on any color',180,200);
+
+// Upload image
+imageInput.addEventListener('change', e => {
+  const file = e.target.files[0];
+  if(!file) return;
+  const img = new Image();
+  img.src = URL.createObjectURL(file);
+  img.onload = () => {
+    canvas.width = img.width;
+    canvas.height = img.height;
+    ctx.drawImage(img,0,0);
+  }
+});
+
+// Click to detect color
+canvas.addEventListener('click', e => {
+  const rect = canvas.getBoundingClientRect();
+  const x = Math.floor((e.clientX - rect.left) * (canvas.width / rect.width));
+  const y = Math.floor((e.clientY - rect.top) * (canvas.height / rect.height));
+  const pixel = ctx.getImageData(x,y,1,1).data;
+  updateColor(pixel[0], pixel[1], pixel[2]);
+});
+
+// Sliders
+['r','g','b'].forEach(id=>{
+  document.getElementById(id+'Slider').addEventListener('input',()=>{
+    updateColor(rSlider.value, gSlider.value, bSlider.value);
+  });
+});
+
+function updateColor(r,g,b){
+  r=+r; g=+g; b=+b;
+  const hex = '#' + [r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('').toUpperCase();
+  const [h,s,v] = rgbToHsv(r,g,b);
+
+  colorBox.style.background = hex;
+  colorName.innerText = getColorName(r,g,b);
+  document.getElementById('hex').innerText = hex;
+  document.getElementById('rgb').innerText = `${r}, ${g}, ${b}`;
+  document.getElementById('hsv').innerText = `${h}°, ${s}%, ${v}%`;
+
+  rSlider.value=r; gSlider.value=g; bSlider.value=b;
+  rVal.innerText=r; gVal.innerText=g; bVal.innerText=b;
+}
+
+function rgbToHsv(r,g,b){
+  r/=255; g/=255; b/=255;
+  let max=Math.max(r,g,b), min=Math.min(r,g,b), d=max-min, h=0;
+  let s=max==0?0:d/max, v=max;
+  if(d!=0){
+    if(max==r) h=((g-b)/d)%6;
+    else if(max==g) h=(b-r)/d+2;
+    else h=(r-g)/d+4;
+    h*=60; if(h<0) h+=360;
+  }
+  return [Math.round(h), Math.round(s*100), Math.round(v*100)];
+}
+
+function getColorName(r,g,b){
+  const colors=[
+    ['Black',0,0,0],['White',255,255,255],['Red',255,0,0],
+    ['Green',0,255,0],['Blue',0,0,255],['Yellow',255,255,0],
+    ['Orange',255,165,0],['Purple',128,0,128],['Pink',255,192,203],
+    ['Brown',165,42,42],['Gray',128,128,128],['Cyan',0,255,255],
+    ['Magenta',255,0,255]
+  ];
+  let min=Infinity, name='Unknown';
+  colors.forEach(c=>{
+    let d=Math.sqrt((r-c[1])**2+(g-c[2])**2+(b-c[3])**2);
+    if(d<min){min=d;name=c[0];}
+  });
+  return name;
+}
+</script>
+</body>
+</html>
